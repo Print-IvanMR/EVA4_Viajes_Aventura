@@ -1,0 +1,59 @@
+CREATE DATABASE IF NOT EXISTS viajes_aventura
+CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE viajes_aventura;
+
+CREATE TABLE IF NOT EXISTS usuarios (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    correo VARCHAR(150) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    rol ENUM('cliente', 'admin') NOT NULL DEFAULT 'cliente',
+    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS destinos (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(120) NOT NULL,
+    pais VARCHAR(100) NOT NULL,
+    descripcion TEXT,
+    costo DECIMAL(10,2) NOT NULL DEFAULT 0,
+    activo BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS paquetes (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(150) NOT NULL,
+    fecha_inicio DATE NOT NULL,
+    fecha_fin DATE NOT NULL,
+    precio DECIMAL(10,2) NOT NULL DEFAULT 0,
+    cupos INT NOT NULL DEFAULT 1,
+    activo BOOLEAN NOT NULL DEFAULT TRUE,
+    CHECK (fecha_fin >= fecha_inicio),
+    CHECK (precio >= 0),
+    CHECK (cupos >= 0)
+);
+
+CREATE TABLE IF NOT EXISTS paquete_destinos (
+    paquete_id INT NOT NULL,
+    destino_id INT NOT NULL,
+    PRIMARY KEY (paquete_id, destino_id),
+    FOREIGN KEY (paquete_id) REFERENCES paquetes(id) ON DELETE CASCADE,
+    FOREIGN KEY (destino_id) REFERENCES destinos(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS reservas (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    usuario_id INT NOT NULL,
+    paquete_id INT NOT NULL,
+    fecha_reserva TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    cantidad_personas INT NOT NULL,
+    total DECIMAL(10,2) NOT NULL,
+    estado ENUM('confirmada', 'cancelada') NOT NULL DEFAULT 'confirmada',
+    FOREIGN KEY (usuario_id) REFERENCES usuarios(id),
+    FOREIGN KEY (paquete_id) REFERENCES paquetes(id),
+    CHECK (cantidad_personas > 0),
+    CHECK (total >= 0)
+);
+
+CREATE INDEX idx_reservas_usuario ON reservas(usuario_id);
+CREATE INDEX idx_reservas_paquete ON reservas(paquete_id);
