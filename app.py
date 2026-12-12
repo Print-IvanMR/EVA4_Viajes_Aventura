@@ -187,8 +187,7 @@ class ViajesAventuraApp:
         def refresh():
             tree.delete(*tree.get_children())
             for row in self.catalog.packages():
-                if row[6]:
-                    tree.insert("", "end", values=row)
+                tree.insert("", "end", values=row)
         ttk.Button(parent, text="Actualizar paquetes", command=refresh).pack(anchor="w")
         refresh()
 
@@ -201,37 +200,87 @@ class ViajesAventuraApp:
             tree.delete(*tree.get_children())
             for row in self.catalog.packages():
                 tree.insert("", "end", values=row)
+        
         def form(existing=None):
             win = tk.Toplevel(self.root)
-            win.title("Paquete turístico")
-            labels = ["Nombre", "Fecha inicio (AAAA-MM-DD)", "Fecha fin (AAAA-MM-DD)", "Precio", "Cupos", "IDs de destinos separados por coma"]
-            defaults = list(existing[:6]) + [""] if existing else ["", str(date.today()), str(date.today()), "0", "1", ""]
+            win.title("Paquete turistico")
+
+            labels = [
+                "Nombre",
+                "Fecha inicio (AAAA-MM-DD)",
+                "Fecha fin (AAAA-MM-DD)",
+                "Precio (calculado automáticamente)",
+                "Cupos",
+                "ID de destinos separados por coma"
+            ]
+
+            if existing:
+                ids_actuales = self.catalog.destination_ids(int(existing[0]))
+                defaults = [
+                    existing[1],
+                    existing[2],
+                    existing[3],
+                    "Se calcula automáticamente",
+                    existing[5],
+                    ", ".join(str(x) for x in ids_actuales)
+                ]
+            else:
+                defaults = [
+                    "",
+                    str(date.today()),
+                    str(date.today()),
+                    "Se calcula automáticamente",
+                    "1",
+                    ""
+                ]
+
             entries = []
-            for label, value in zip(labels, defaults):
+
+            for i, (label, value) in enumerate(zip(labels, defaults)):
                 ttk.Label(win, text=label).pack(anchor="w", padx=12, pady=(7, 1))
+
                 entry = ttk.Entry(win, width=48)
                 entry.insert(0, str(value or ""))
+
+                if i == 3:
+                    entry.configure(state="readonly")
+
                 entry.pack(padx=12)
                 entries.append(entry)
+
             def save():
                 try:
                     nombre = entries[0].get().strip()
                     inicio = date.fromisoformat(entries[1].get())
                     fin = date.fromisoformat(entries[2].get())
-                    precio = Decimal(entries[3].get())
                     cupos = int(entries[4].get())
-                    ids = [int(x.strip()) for x in entries[5].get().split(",") if x.strip()]
-                    if not nombre or fin < inicio or precio < 0 or cupos < 0 or not ids:
-                        raise ValueError("Revise los datos. Debe ingresar al menos un ID de destino.")
+
+                    ids = [
+                        int(x.strip())
+                        for x in entries[5].get().split(",")
+                        if x.strip()
+                    ]
+
+                    if not nombre or fin < inicio or cupos <= 0 or not ids:
+                        raise ValueError("Revise los datos. Debe ingresar un nombre, fechas válidas, cupos y al menos un destino.")
+
                     if existing:
-                        self.catalog.update_package(existing[0], nombre, inicio, fin, precio, cupos, ids)
+                        self.catalog.update_package(
+                            int(existing[0]), nombre, inicio, fin, 0, cupos, ids
+                        )
                     else:
-                        self.catalog.add_package(nombre, inicio, fin, precio, cupos, ids)
+                        self.catalog.add_package(
+                            nombre, inicio, fin, 0, cupos, ids
+                        )
+
                     win.destroy()
                     refresh()
+
                 except Exception as error:
                     messagebox.showerror("Error", str(error), parent=win)
+
             ttk.Button(win, text="Guardar paquete", command=save).pack(pady=12)
+
         def selected():
             item = tree.selection()
             if not item:
